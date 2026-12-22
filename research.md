@@ -12,7 +12,11 @@
 
 ขอบเขตที่เจ้าของโปรเจกต์เลือกไว้แล้ว: MT5 tick data; Tick Bars / Dollar Bars; hierarchical adaptive multi-scale; raw + quantitative + learned features; self-supervised + supervised + RL; multi-task prediction; autonomous portfolio management; independent risk control; maximum drawdown (MDD) เบื้องต้น 20%; ไม่ใช้ข่าว
 
-สิ่งที่ยังไม่ทราบ: broker, symbols, ปริมาณ/ความสมบูรณ์ของ tick history, real traded volume, hardware สำหรับ inference และ CU ต่อชั่วโมงของ GPU ที่ได้รับจริง
+**ขอบเขตระยะแรก (22 ธันวาคม 2026)** เลือก [Exness Standard Cent บน MT5](https://get.exness.help/hc/en-us/articles/360014560220-Account-type-suffixes) เฉพาะ EUR/GBP (`EURGBPc`) เพราะต้องการศึกษาคู่ที่มีความผันผวนย้อนหลังค่อนข้างต่ำ [ข้อมูลประกอบการเลือก](https://passive-fx.com/blog/volatility-based-position-sizing) ความผันผวนต่ำไม่ได้ยืนยันว่าทำนายทิศทางได้ง่าย ต้องวัดผลนอกช่วงฝึกหลังหักต้นทุนจาก Bid/Ask และ slippage
+
+ข้อเสนอเรื่องหลายสินทรัพย์ในเอกสารนี้เป็นงานระยะถัดไป รอบแรกคำนวณ covariance ระหว่างคุณลักษณะของ EURGBPc ภายในแต่ละสายเท่านั้น
+
+ยังต้องตรวจความครบถ้วนของประวัติ Tick ปริมาณซื้อขายจริง สเปรดเทียบกับระยะเคลื่อนไหว และอัตราการใช้ compute units บน TPU
 
 ## 2. Literature review ปี 2026
 
