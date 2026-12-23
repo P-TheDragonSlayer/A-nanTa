@@ -1,4 +1,4 @@
-"""Focused v7 simulator and gate regressions on synthetic quotes."""
+"""Focused v9 simulator and gate regressions on synthetic quotes."""
 from pathlib import Path
 import runpy
 from dataclasses import replace
@@ -107,3 +107,52 @@ e=Simulator(127,1023,cent,simple,42,(ts,p2,p2))
 e.step(.05);e.step(None); e.step(None)
 np.testing.assert_allclose(e.equity-1000,.05,atol=1e-8)
 print("PASS: USC lot sizing, equity compounding, margin and PnL")
+
+# Hybrid policy tests without loading the forecast model.
+exec("import copy"+cell(33).split("import copy",1)[1].split("def monitor_bounds")[0])
+exec(cell(34).split("def ppo_loss")[0])
+cfg=replace(rules,commission_bp=0.,slippage_bp=0.,close_on_break=False)
+prices=px.copy()
+prices[140:]+=20.
+e=Simulator(127,1023,cfg,simple,42,(ts,prices,prices+1))
+mask,grid=legal_actions(e)
+assert mask.tolist()==[True,True,True,False] and len(set(grid))==8
+assert (grid[0],grid[-1])==(5,100)
+state=e.rng.bit_generator.state
+labels,valid=counterfactual(e,1023,mask,grid)
+assert valid.all() and (labels[:,0]>0).all() and (labels[:,1]<0).all() and not labels[:,2].any()
+assert e.k==127 and not e.units and not e.completed_trades and e._rand is None
+assert e.rng.bit_generator.state==state and e.equity==cfg.initial_balance
+assert not counterfactual(e,255,mask,grid)[1].any()
+assert not counterfactual(e,400,mask,grid)[1][1].any()
+e.ex=replace(simple,latency_ms=500)
+e.step((BUY,5))
+assert legal_actions(e)[0].sum()==1
+while e.pending: e.step(None)
+assert e.units==5 and not legal_actions(e)[0][SELL]
+assert e.step((HOLD,0))['requested']==5 and not e.pending
+assert not counterfactual(e,1023,*legal_actions(e))[1].any()
+assert legal_actions(e)[0][CLOSE]
+e.ex=simple
+e.step((CLOSE,0))
+assert not e.units and e.loss_streak==1 and legal_actions(e)[0].sum()==1
+e=Simulator(127,1023,cfg,simple,42,(ts,px,px+100))
+assert legal_actions(e)[0].sum()==1 and not legal_actions(e)[1].any()
+for streak,minutes in enumerate([2,5,15,30,30],1):
+    e.fill(10,50000,50001,0.)
+    e.fill(5,50000,50001,0.)
+    assert e.loss_streak==streak-1
+    e.fill(0,50000,50001,0.)
+    assert e.loss_streak==streak and e.loss_cooldown_until==ts[e.k]+minutes*60000
+e.fill(5,50000,50001,0.)
+e.fill(0,50010,50011,0.)
+assert not e.loss_streak
+rng=np.random.default_rng(12)
+for _ in range(100):
+    logits=rng.normal(size=12)
+    logits[3]=1e5
+    (code,target),idx,lp=choose(logits,mask,grid,0,rng)
+    assert code!=CLOSE and abs(target)==(0 if code==HOLD else grid[idx])
+    ref,entropy=hybrid_stats(logits,mask,grid,np.array([code,idx]),np)
+    assert abs(lp-ref)<1e-6 and entropy>=0
+print("PASS: hybrid masks, conditional likelihood, counterfactual isolation and progressive cooldown")

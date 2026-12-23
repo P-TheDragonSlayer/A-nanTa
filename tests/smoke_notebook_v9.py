@@ -1,12 +1,12 @@
-"""CPU smoke test for v7. Requires notebook dependencies and ONNX Runtime.
+"""CPU smoke test for v9. Requires notebook dependencies and ONNX Runtime.
 Uses a real-data prefix and temporary outputs. Set US30M_DATA_DIR if needed.
 """
 import json, linecache, tempfile, gc, os
 from pathlib import Path
 root=Path(__file__).resolve().parent.parent
 nb=json.loads((root/'A_nanTa_Colab.ipynb').read_text())
-assert "ppo128-v7" in "".join(nb["cells"][18]["source"]), "Expected v7 notebook"
-assert '"run_us30c_cent_ppo128_v7"' in "".join(nb["cells"][2]["source"]), "Temporary output override missing"
+assert "ppo128-v9.2" in "".join(nb["cells"][18]["source"]), "Expected v9 notebook"
+assert '"run_us30m_to_us30c_cent_ppo128_v9_2_a100"' in "".join(nb["cells"][2]["source"]), "Temporary output override missing"
 with tempfile.TemporaryDirectory() as tmp:
     def run(i):
         print('CELL',i,flush=True)
@@ -33,6 +33,7 @@ with tempfile.TemporaryDirectory() as tmp:
     DROP_EXACT_DUPES=False
     for i in (6,8,10,11,23,25,27,29,13,15,16,18,19,21,31,33,34,35,37,38,40,44,46,48):
         run(i)
+    assert len(list(out.glob("throughput_*.json")))==2
     assert forecast_end < policy_end < validation_end <= cut2
     assert close_tick(validation_end-1)<source_boundary<=close_tick(cut2)
     assert not np.any(missing_bar[cut2:cut2+1])
@@ -41,17 +42,25 @@ with tempfile.TemporaryDirectory() as tmp:
     assert all(f<=validation_end for f in folds)
     print("PASS: training and evaluation source boundaries")
     p=init_policy(seed)
+    if os.environ.get("COMPARE_V91"):
+        exec((root/"tests/compare_v91.py").read_text(),globals())
     data=collect(p,40,policy_end,seed)
     agent=TrainState.create(apply_fn=policy_step,params=p,tx=optax.adam(ppo.lr))
-    agent,loss=ppo_update(agent,jax.device_put(data),jnp.zeros_like(data['actions']),np.float32(1))
+    agent,loss=scan_passes(jax.device_put(agent,replicated),jax.device_put(data,by_batch),np.float32(1))
     assert np.isfinite(loss)
+    assert data['cf_valid'].any() and not np.array_equal(p['cf'],agent.params['cf'])
+    probe=dict(p,actor_2_bias=np.array([99]+[0]*11,'f'))
+    assert monitor_policy(probe,policy_end,seed,10)['status']=='NO_TRADE_COLLAPSE'
     p=jax.tree_util.tree_map(np.asarray,agent.params)
     stop=policy_end+500
     ctx=base_context[policy_end-forecast_end:stop-forecast_end]
     rows=assess(p,ctx,policy_end,stop,'smoke',seed,False)
     assert len(rows)==18 and not passes_gate(rows)
+    assert all(r["activity"] for r in rows if r["method"]=="ppo")
+    assert activity_status(32,0.,32,0,False)=="NO_FILLS"
+    assert activity_status(31,1.,0,0,False)=="INSUFFICIENT_OPPORTUNITIES"
     assert not RESUME and detect_resume(out)
-    assert len(list((out/'replays').glob('*.json')))==18
+    assert len(list((out/'replays').glob('*.json')))==16
     def unexpected_replay():
         raise AssertionError('Cache miss')
     for result in (out/'replays').glob('*.json'):

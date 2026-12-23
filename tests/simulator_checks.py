@@ -1,4 +1,4 @@
-"""Regression tests for notebook v7 simulator and release checks.
+"""Regression tests for notebook v8 simulator and release checks.
 Requires numpy and pandas. No notebook or market data is modified.
 """
 import json
