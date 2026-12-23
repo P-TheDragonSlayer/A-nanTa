@@ -3,6 +3,8 @@ import contextlib
 import io
 import json
 import runpy
+from collections import deque
+from math import log
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import numpy as np
@@ -14,6 +16,10 @@ import sys
 sys.path.insert(0,str(root/'tests'))
 import verification_opportunity as opportunity
 cells=json.loads((root/'A_nanTa_Colab.ipynb').read_text())['cells']
+ns.setdefault('deque', deque)
+ns.setdefault('log', log)
+cell31=''.join(cells[31]['source'])
+exec(cell31[cell31.index('def _sim_barrier_tick'):cell31.index('def portfolio(')],ns)
 exec('import copy'+''.join(cells[33]['source']).split('import copy',1)[1].split('def monitor_bounds')[0],ns)
 report_source=''.join(cells[38]['source']).split('def opportunity_report(',1)[1]
 exec('def opportunity_report('+report_source,ns)

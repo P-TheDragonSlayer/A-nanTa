@@ -92,7 +92,7 @@ def collect_simulated_samples(ticks, scores, label_stop, make_env, legal_actions
         mask, grid = legal_actions(env, False)
         # v8 action codes BUY=1, SELL=2
         allowed[i] = mask[1:3]
-        labels, ok = counterfactual(env, int(label_stop), mask, grid)
+        labels, ok, *_ = counterfactual(env, int(label_stop), mask, grid)
         net[i] = labels[horizon_index, :2]
         valid[i] = ok[horizon_index, :2].astype(bool)
     return OpportunitySamples(ticks, ticks+horizon+exit_buffer, scores, net, valid, allowed).validate()
@@ -194,11 +194,17 @@ def self_test():
 def test_v8_adapter():
     """Exercise actual v8 simulator and counterfactual with synthetic quotes."""
     from pathlib import Path
+    from collections import deque
+    from math import log
     import runpy
     from dataclasses import replace
     g = runpy.run_path(str(Path(__file__).with_name("simulator_checks.py")))
     # Simulator's global namespace is the runpy module dictionary.
     ns = g["Simulator"].__init__.__globals__
+    ns.setdefault("deque", deque)
+    ns.setdefault("log", log)
+    cell31 = "".join(g["nb"]["cells"][31]["source"])
+    exec(cell31[cell31.index("def _sim_barrier_tick"):cell31.index("def portfolio(")], ns)
     source = "".join(g["nb"]["cells"][33]["source"])
     exec(source[source.index("import copy"):source.index("def monitor_bounds")], ns)
     simulator = g["Simulator"]
@@ -213,6 +219,14 @@ def test_v8_adapter():
                                        make_env, ns["legal_actions"], ns["counterfactual"])
     assert samples.valid.any() and samples.net_bp[samples.valid].size > 0
     assert (samples.known_at < 2048).all()
+    # Verify v9.10 4-tuple counterfactual and strict 512-tick truncation guard on prof_v
+    env_full = make_env(127, 2048)
+    m_full, g_full = ns["legal_actions"](env_full, False)
+    lbl, ok, py, pv = ns["counterfactual"](env_full, 2048, m_full, g_full)
+    assert py.shape == (2, ns["PROFILE_COUNT"]) and pv.shape == py.shape and pv.all()
+    env_short = make_env(127, 127 + 512)  # exact boundary k + 512 == limit -> must NOT be valid
+    _, _, _, pv_short = ns["counterfactual"](env_short, 127 + 512, m_full, g_full)
+    assert not pv_short.any()
     fit = fit_opportunity(samples, 1024, min_count=2)
     result = audit_opportunity(samples, fit, 2048)
     assert result["evaluation_rows"] > 0
