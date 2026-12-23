@@ -78,7 +78,7 @@ def verify_live_sources():
         return
     seen = {{}}
     for raw in shell.history_manager.input_hist_raw:
-        first = raw.splitlines()[0].strip() if raw.splitlines() else ""
+        first = next((l.strip() for l in raw.splitlines()[:5] if l.strip().startswith("# antanta-cell-")), "")
         if first.startswith("# antanta-cell-"):
             try:
                 seen[int(first.removeprefix("# antanta-cell-"))] = raw.strip()
