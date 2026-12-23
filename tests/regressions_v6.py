@@ -1,0 +1,94 @@
+"""Focused v6 simulator and gate regressions on synthetic quotes."""
+from pathlib import Path
+import runpy
+from dataclasses import replace
+import numpy as np
+
+g=runpy.run_path(str(Path(__file__).with_name("simulator_checks.py")))
+globals().update(g)
+gate_source=cell(40).split("def block_lower",1)[1].split("def audit_gate",1)[0]
+exec("def block_lower"+gate_source,globals())
+ts=np.arange(1024,dtype=np.int64)*100+utc_ms("2026-01-13T15:00:00Z")
+px=np.full(len(ts),50000.)
+
+# Entry costs must be allocated to a partial close before testing cooldown.
+p=px.copy(); p[132:]+=6
+cfg=replace(rules,compound=False,slippage_bp=0.,commission_bp=1.,close_on_break=False)
+e=Simulator(127,1023,cfg,simple,42,(ts,p,p))
+e.step(.5); e.step(None)
+while e.k<133: e.step(None)
+e.step(.25); e.step(None)
+assert e.units==25 and e.loss_cooldown_until>ts[e.k]
+e.step(0.); e.step(None)
+assert e.completed_trades[-1]["net_pnl"]<0
+np.testing.assert_allclose(e.balance-cfg.initial_balance,e.completed_trades[-1]["net_pnl"],atol=1e-8)
+e.step(.5); e.step(None)
+assert e.units==0
+
+# A cap reduction retries after rejection and never opens new exposure.
+p=px.copy(); p[132:]-=1000
+cfg=replace(rules,slippage_bp=0.,commission_bp=0.,close_on_break=False)
+e=Simulator(127,1023,cfg,simple,42,(ts,p,p))
+e.step(1.); e.step(None)
+e.ex=replace(simple,rejection=1.)
+while e.k<136: e.step(None)
+assert e.units==100 and equity_cap_units(cfg,e.equity)==90 and e.max_cap_excess>=10
+e.ex=simple
+for _ in range(4): e.step(None)
+assert e.units==90 and e.cap_excess_ticks>0
+
+# A gap can carry an explicit adverse execution cost in the stress scenario.
+gap_times=ts.copy(); gap_times[132:]+=200000
+def gap_exit(ex):
+ e=Simulator(127,1023,cfg,ex,42,(gap_times,px,px))
+ e.step(.5); e.step(None)
+ while e.k<140: e.step(None)
+ return e.completed_trades[0]["net_pnl"]
+assert gap_exit(replace(simple,gap_slip_bp=5.))<gap_exit(simple)
+
+# A forced close supersedes a queued cap reduction, even if its target is zero.
+e=Simulator(127,1023,cfg,simple,42,(ts,px,px))
+e.step(.5); e.step(None)
+e._queue(0,.5,"reduce")
+e.halt="emergency"
+e.step(None)
+assert e.units==0
+
+# Equity recovering during a delayed exit cannot produce a reward rebound.
+p=px.copy(); p[132]=39000.
+e=Simulator(127,1023,cfg,simple,42,(ts,p,p))
+rewards=[e.step(1.)["reward"],e.step(None)["reward"]]
+e.ex=replace(simple,latency_ms=500)
+after_insolvency=[]
+while e.k<140:
+ was_insolvent=e.insolvent
+ reward=e.step(None)["reward"]
+ rewards.append(reward)
+ if was_insolvent: after_insolvency.append(reward)
+assert e.insolvent and e.halt=="insolvency" and e.equity>0 and e.reward_equity==1e-10
+assert after_insolvency and all(abs(r)<1e-12 for r in after_insolvency)
+np.testing.assert_allclose(sum(rewards),growth(cfg.initial_balance,e.reward_equity),atol=1e-8)
+
+# Known closing windows and end-of-episode windows do not train the actor.
+times=np.arange(1024,dtype=np.int64)*100+utc_ms("2026-01-13T21:54:20Z")
+e=Simulator(127,1023,replace(cfg,close_on_break=True),simple,42,(times,px,px))
+assert available(e) and not policy_actionable(e)
+e.step(.5); e.step(None)
+assert e.units==0
+e=Simulator(127,200,cfg,simple,42,(ts,px,px))
+assert policy_actionable(e) and not policy_actionable(e,liquidate=True)
+
+row=dict(method="ppo",failures="",net_return=.01,fills=2,open_units=0,pending_end=0,
+ completed_trades=30,effective_trades=20.,active_days=25,observed_weeks=10,
+ weekly_lower=.001,top_trade_removed=1.,active_tail=0.,trade_tail=0.,coverage=1.,
+ missing=0,halt="",max_drawdown=.01,max_margin=.1,tail_loss=0.,interventions=0.,
+ saturation=0.,sub_step=0.,side_concentration=0.,gain_share=0.,underwater=0.,
+ calibration_degradation=0.,coverage_before=.8,coverage_after=.8,coverage_drop=0.,
+ rule_utility=-.001,ppo_utility=0.,seed=42,scenario="base",window="test",execution_seed=42,
+ weekly_returns={k:.01 for k in range(10)})
+expected={("test",42,"base",42)}
+assert passes_gate([row],expected)
+for changes in (dict(rule_utility=10.),dict(calibration_degradation=100.),
+                dict(coverage_drop=.9),dict(ppo_utility=1.),dict(net_return=np.nan)):
+ assert not passes_gate([{**row,**changes}],expected),changes
+print("PASS: net-cost cooldown, cap retries, insolvency latch, action mask, numeric gate")
