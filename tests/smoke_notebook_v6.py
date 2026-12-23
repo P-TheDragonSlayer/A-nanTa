@@ -40,6 +40,18 @@ with tempfile.TemporaryDirectory() as tmp:
     ctx=base_context[policy_end-forecast_end:stop-forecast_end]
     rows=assess(p,ctx,policy_end,stop,'smoke',seed,False)
     assert len(rows)==18 and not passes_gate(rows)
+    assert not RESUME and detect_resume(out)
+    assert len(list((out/'replays').glob('*.json')))==18
+    def unexpected_replay():
+        raise AssertionError('Cache miss')
+    for result in (out/'replays').glob('*.json'):
+        assert cached_replay(result.stem,unexpected_replay)['weekly_returns']
+    saved_metadata=metadata
+    RESUME=detect_resume(out)
+    run(18)
+    run(19)
+    assert start_epoch==2 and metadata==saved_metadata
+    print('PASS: automatic checkpoint resume and replay reuse')
     def session(blob):
         return ort.InferenceSession(blob,providers=['CPUExecutionProvider'])
     verify_export(session(export_agent(best_params,p)),p,session(export_forecast(merged_forecaster(best_params,p))))
