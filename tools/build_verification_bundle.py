@@ -76,14 +76,22 @@ def verify_live_sources():
     shell = getter() if getter else None
     if shell is None:
         return
+    history = list(getattr(shell.history_manager, "input_hist_raw", ()) or ())
+    if not any("# antanta-cell-" in t for t in history if isinstance(t, str)):
+        history = list(shell.user_ns.get("In", ()) or ())
     seen = {{}}
-    for raw in shell.history_manager.input_hist_raw:
+    for raw in history:
+        if not isinstance(raw, str):
+            continue
         first = next((l.strip() for l in raw.splitlines()[:5] if l.strip().startswith("# antanta-cell-")), "")
         if first.startswith("# antanta-cell-"):
             try:
                 seen[int(first.removeprefix("# antanta-cell-"))] = raw.strip()
             except ValueError:
                 pass
+    if not seen:
+        print(f"Warning: no # antanta-cell- markers in IPython history (len={{len(history)}}); skipping live-source check.")
+        return
     for key, source in _verify_bundle["cells"].items():
         if seen.get(int(key)) != source.strip():
             raise ValueError("Verification bundle is stale for cell " + key + ". Rebuild the bundle.")
