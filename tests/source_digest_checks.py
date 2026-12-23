@@ -10,7 +10,7 @@ definitions=source[:source.index('def source_fingerprint')]
 history=['# antanta-cell-2\nRESUME = False\nRUN_TEST = False\nwidth = 256\n',
          '# antanta-cell-18\n'+definitions]
 shell=SimpleNamespace(history_manager=SimpleNamespace(input_hist_raw=history))
-scope={'hashlib':hashlib,'get_ipython':lambda:shell}
+scope={'hashlib':hashlib,'json':json,'get_ipython':lambda:shell}
 exec(definitions,scope)
 digest=scope['notebook_source_digest']
 original=digest((2,18))
@@ -47,6 +47,13 @@ with TemporaryDirectory() as temp:
         pass
     else:
         raise AssertionError('Orphaned checkpoints must be preserved')
-    (folder/'config.json').write_text('{}')
+    (folder/'config.json').write_text(json.dumps({'version':'ppo128-v10.1'}))
+    try:
+        detect(folder)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('Old version checkpoint must not resume')
+    (folder/'config.json').write_text(json.dumps({'version':'ppo128-v10.3'}))
     assert detect(folder)
 print('PASS: automatic start, orphan protection and resume detection')
