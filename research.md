@@ -10,11 +10,11 @@
 
 เราจะสร้าง Universal Market Encoder ขนาดกะทัดรัดที่เรียนรู้จาก MT5 tick events ของหลายสินทรัพย์และปรับใช้กับสินทรัพย์ใหม่ได้หรือไม่ จากนั้นใช้ representation ที่ได้เพื่อทำนายผลลัพธ์หลายแบบและฝึก agent ในตลาดจำลอง โดยเริ่มต้นจาก Colab 200 Compute Units (CU)
 
-ขอบเขตที่เจ้าของโปรเจกต์เลือกไว้แล้ว: MT5 tick data; Tick Bars / Dollar Bars; hierarchical adaptive multi-scale; raw + quantitative + learned features; self-supervised + supervised + RL; multi-task prediction; autonomous portfolio management; independent risk control; maximum drawdown (MDD) เบื้องต้น 20%; ไม่ใช้ข่าว
+ขอบเขตที่เจ้าของโปรเจกต์เลือกไว้แล้ว: MT5 tick data; Tick Bars / Dollar Bars; hierarchical adaptive multi-scale; raw + quantitative + learned features; self-supervised + supervised + RL; multi-task prediction; autonomous portfolio management; independent risk control; maximum drawdown (MDD) เบื้องต้น 30%; ไม่ใช้ข่าว
 
-**ขอบเขตระยะแรก (22 ธันวาคม 2026)** เลือก [Exness Standard Cent บน MT5](https://get.exness.help/hc/en-us/articles/360014560220-Account-type-suffixes) เฉพาะ EUR/GBP (`EURGBPc`) เพราะต้องการศึกษาคู่ที่มีความผันผวนย้อนหลังค่อนข้างต่ำ [ข้อมูลประกอบการเลือก](https://passive-fx.com/blog/volatility-based-position-sizing) ความผันผวนต่ำไม่ได้ยืนยันว่าทำนายทิศทางได้ง่าย ต้องวัดผลนอกช่วงฝึกหลังหักต้นทุนจาก Bid/Ask และ slippage
+**ขอบเขตระยะแรก (อัปเดต 23 ธันวาคม 2026)** เปลี่ยนจาก EUR/GBP (`EURGBPc`) มาเป็น **US30 (`US30m`)** บน Exness ผ่าน MT5 (ชุดข้อมูล `US30m_MT5/US30m_202601.csv.gz`–`US30m_202612.csv.gz`) ทั้งนี้ต้องวัดผลนอกช่วงฝึกหลังหักต้นทุนจาก Bid/Ask, swap และ slippage ตามจริงของดัชนี US30
 
-ข้อเสนอเรื่องหลายสินทรัพย์ในเอกสารนี้เป็นงานระยะถัดไป รอบแรกคำนวณ covariance ระหว่างคุณลักษณะของ EURGBPc ภายในแต่ละสายเท่านั้น
+ข้อเสนอเรื่องหลายสินทรัพย์ในเอกสารนี้เป็นงานระยะถัดไป รอบแรกคำนวณ covariance ระหว่างคุณลักษณะของ US30m ภายในแต่ละสายเท่านั้น
 
 ยังต้องตรวจความครบถ้วนของประวัติ Tick ปริมาณซื้อขายจริง สเปรดเทียบกับระยะเคลื่อนไหว และอัตราการใช้ compute units บน TPU
 
@@ -117,7 +117,7 @@
 - Kien & Huynh, 1 ต.ค. 2026, arXiv preprint v1. [Paper](https://arxiv.org/abs/2610.01325)
 - **Evidence:** ผสม portfolio state, regime-aware prior, PPO และ reward ที่คำนึงถึง return, drawdown increase และ turnover. ผลหลักอยู่บน SPY พร้อมหลาย seed; ผู้วิจัยระบุ turnover สูง และ cross-asset evidence จำกัด
 - **นำมาทดลอง:** RL agent ควรเห็น portfolio state, uncertainty และ market regime; compare reward penalties และ rule-based policy ใน simulator. ไม่ใช้ VIX/ข้อมูลภายนอกโดยอัตโนมัติ เพราะอยู่นอก source scope ของเรา
-- **ข้อจำกัด:** ETF backtest ไม่ได้พิสูจน์ FX tick data หรือ risk limit 20%. Reward penalty ไม่ใช่การบังคับข้อจำกัดความเสี่ยงจริง
+- **ข้อจำกัด:** ETF backtest ไม่ได้พิสูจน์ FX tick data หรือ risk limit 30%. Reward penalty ไม่ใช่การบังคับข้อจำกัดความเสี่ยงจริง
 
 #### R14 — Offline constrained policy optimization with safe anchoring
 
@@ -269,7 +269,7 @@ Asset-specific experiments:
 - Reward candidates: net change in equity หลัง commission/spread/slippage/swap, penalty จาก drawdown increase และ turnover (ระวัง double-count cost ที่หักแล้ว). ตั้ง reward weights และขอบเขตบน train/validation เท่านั้น
 - Baseline policy: no-trade และ deterministic rule/reference policy ใน simulator. เปรียบเทียบ PPO/Recurrent PPO เมื่อมี simulator ที่ generate on-policy trajectories ได้; SAC/TD3 เป็น alternatives ถ้า action space ต่อเนื่องและ simulator พร้อม
 - **Terminology:** PPO แบบโต้ตอบกับ historical replay environment คือ on-policy learning ภายใน simulation ไม่ใช่ strict offline RL ที่เรียนจาก fixed logged behavior trajectories. Strict offline RL/behavior regularization ควรศึกษาเมื่อมี dataset state/action/reward/transition ที่เหมาะสมจริง (R14)
-- 20% MDD คือ preliminary design constraint เทียบ running equity high-water mark; reward penalty อย่างเดียวไม่ใช่ hard risk limit. ระบบต้องหยุดเพิ่ม exposure ตาม rule เมื่อขีดจำกัดถูกแตะ, แยก emergency stop/connection failure handling และจำลอง gaps ที่ทำให้ขาดทุนเกิน 20% ได้
+- 30% MDD คือ preliminary design constraint เทียบ running equity high-water mark; reward penalty อย่างเดียวไม่ใช่ hard risk limit. ระบบต้องหยุดเพิ่ม exposure ตาม rule เมื่อขีดจำกัดถูกแตะ, แยก emergency stop/connection failure handling และจำลอง gaps ที่ทำให้ขาดทุนเกิน 30% ได้
 - ไม่ exploratory learning บน real-money account; ผล replay ไม่ใช่หลักฐานเพียงพอสำหรับ real deployment
 
 ## 5. เทคนิคลด compute และ experiment budget
@@ -301,7 +301,7 @@ Asset-specific experiments:
 5. Portfolio simulation ใช้ bid/ask ที่ tradable, delay, rejected fills, fees, swap/margin, contract spec, spread widening และ slippage ตาม assumptions ที่ประกาศ; no-fill และ stress conditions. ห้ามใช้ mid-price เป็น execution price ทั้งสองฝั่งโดยไม่ระบุ approximation
 6. Drawdown จาก peak equity, tail losses, net return, Sharpe/Sortino/Calmar, trade count, turnover, exposure, per-regime results; report cost stress และ multiple seeds/block-bootstrap confidence intervals. ไม่ optimize test metric ซ้ำ
 7. Hold out asset families / periods / brokers เมื่อข้อมูลเพียงพอ; วัด calibration drift และ compare periodic retraining กับ fixed model แบบ point-in-time
-8. แยก model validation, risk tests, demo forward testing และ human approval; 20% MDD ไม่รับประกัน loss จริงว่าจะไม่เกิน
+8. แยก model validation, risk tests, demo forward testing และ human approval; 30% MDD ไม่รับประกัน loss จริงว่าจะไม่เกิน
 
 ## 7. Decision log สำหรับรอบวิจัยนี้
 
@@ -346,7 +346,7 @@ Asset-specific experiments:
 2. ใช้ mask แยกค่าที่คำนวณไม่ได้ออกจากศูนย์จริง เช่น ช่วงเริ่มต้น หน้าต่างที่ไม่มีความแปรปรวน หรือเมทริกซ์ที่ไม่เสถียร กำหนดหน้าต่างและตัวปรับสเกลจากชุดฝึกเท่านั้น
 3. ป้อนข้อมูลรูป [batch, 512, streams, 32] พร้อม mask และเวลาเข้า TCN แล้วรวมหลายระดับตามเวลา ส่งต่อให้ Causal Transformer 6 ชั้น 8 attention heads เพื่อสร้างเวกเตอร์ 256 มิติ ขนาด batch เริ่มทดลองที่ 128 และปรับตามหน่วยความจำ TPU
 4. ฝึกทำนายช่วงถัดไปและกู้คืนข้อมูลที่ปิดบัง เมื่อปิดบังข้อมูลดิบ ให้ปิดบังหรือคำนวณ features ที่อนุมานคำตอบได้ใหม่ด้วย จากนั้นฝึกหัวทำนายทั้งหกกลุ่มตามข้อ 4 และส่งผลพร้อมสถานะพอร์ตให้ Recurrent PPO ในตลาดจำลอง
-5. คง Risk Engine แยกจากโมเดล ใช้ drawdown 20% เป็นเกณฑ์เบื้องต้นตามข้อ 4 ระยะ D ค่า entropy, Hurst และระยะทางทางสถิติเป็นข้อมูลประกอบ ไม่มีค่าใดสั่งเปิดสถานะโดยลำพัง
+5. คง Risk Engine แยกจากโมเดล ใช้ drawdown 30% เป็นเกณฑ์เบื้องต้นตามข้อ 4 ระยะ D ค่า entropy, Hurst และระยะทางทางสถิติเป็นข้อมูลประกอบ ไม่มีค่าใดสั่งเปิดสถานะโดยลำพัง
 
 ### 9.3 วิธีตรวจสอบก่อนใช้งาน
 
