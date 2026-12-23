@@ -1,16 +1,19 @@
-"""CPU smoke test for v6. Requires notebook dependencies and ONNX Runtime.
+"""CPU smoke test for v7. Requires notebook dependencies and ONNX Runtime.
 Uses a real-data prefix and temporary outputs. Set US30M_DATA_DIR if needed.
 """
 import json, linecache, tempfile, gc, os
 from pathlib import Path
 root=Path(__file__).resolve().parent.parent
 nb=json.loads((root/'A_nanTa_Colab.ipynb').read_text())
-assert "ppo128-v6" in "".join(nb["cells"][18]["source"]), "Expected v6 notebook"
-assert '"run_us30m_ppo128_v6"' in "".join(nb["cells"][2]["source"]), "Temporary output override missing"
+assert "ppo128-v7" in "".join(nb["cells"][18]["source"]), "Expected v7 notebook"
+assert '"run_us30c_cent_ppo128_v7"' in "".join(nb["cells"][2]["source"]), "Temporary output override missing"
 with tempfile.TemporaryDirectory() as tmp:
     def run(i):
         print('CELL',i,flush=True)
         s=''.join(nb['cells'][i]['source'])
+        if i==10:
+            globals()["source_boundary"]=(len(ticks)//2//max(sizes))*max(sizes)
+            globals()["cutoff_ms"]=int(ticks.time_msc.iloc[source_boundary])
         if i==40:
             s=s.split('walk_rows = []')[0]
         if i==49:
@@ -26,10 +29,17 @@ with tempfile.TemporaryDirectory() as tmp:
     ssl_epochs=supervised_epochs=1
     data_dir=Path(os.environ.get('US30M_DATA_DIR',root.parent/'US30m_MT5'))
     sample=Path(os.environ.get('US30M_SAMPLE_CSV',data_dir/'US30m_202601.csv.gz'))
-    ticks=pd.read_csv(sample,nrows=1_200_000)
+    ticks=pd.read_csv(sample,nrows=3_000_000)
     DROP_EXACT_DUPES=False
     for i in (6,8,10,11,23,25,27,29,13,15,16,18,19,21,31,33,34,35,37,38,40,44,46,48):
         run(i)
+    assert forecast_end < policy_end < validation_end <= cut2
+    assert close_tick(validation_end-1)<source_boundary<=close_tick(cut2)
+    assert not np.any(missing_bar[cut2:cut2+1])
+    assert np.max(train)+max(horizons)<cut
+    assert np.min(test)>=cut2
+    assert all(f<=validation_end for f in folds)
+    print("PASS: training and evaluation source boundaries")
     p=init_policy(seed)
     data=collect(p,40,policy_end,seed)
     agent=TrainState.create(apply_fn=policy_step,params=p,tx=optax.adam(ppo.lr))

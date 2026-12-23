@@ -1,4 +1,4 @@
-"""Focused v6 simulator and gate regressions on synthetic quotes."""
+"""Focused v7 simulator and gate regressions on synthetic quotes."""
 from pathlib import Path
 import runpy
 from dataclasses import replace
@@ -92,3 +92,18 @@ for changes in (dict(rule_utility=10.),dict(calibration_degradation=100.),
                 dict(coverage_drop=.9),dict(ppo_utility=1.),dict(net_return=np.nan)):
  assert not passes_gate([{**row,**changes}],expected),changes
 print("PASS: net-cost cooldown, cap retries, insolvency latch, action mask, numeric gate")
+
+# Cent contract values verified against MT5 order_calc_margin/order_calc_profit.
+cent=replace(rules,initial_balance=1000.,leverage=1000.,unit_multiplier=.01,
+             max_units=100,compound=True,commission_bp=0.,slippage_bp=0.)
+assert equity_cap_units(cent,1000)==100 and equity_cap_units(cent,1500)==150
+assert abs(5*cent.unit_multiplier*49945.7/cent.leverage-2.497285)<1e-9
+assert abs(5*cent.unit_multiplier-0.05)<1e-12
+e=Simulator(127,1023,cent,simple,42,(ts,px,px))
+e.step(.05);e.step(None)
+assert e.units==5
+p2=px.copy();p2[130:]+=1
+e=Simulator(127,1023,cent,simple,42,(ts,p2,p2))
+e.step(.05);e.step(None); e.step(None)
+np.testing.assert_allclose(e.equity-1000,.05,atol=1e-8)
+print("PASS: USC lot sizing, equity compounding, margin and PnL")

@@ -1,4 +1,4 @@
-"""Regression tests for notebook v6 simulator and release checks.
+"""Regression tests for notebook v7 simulator and release checks.
 Requires numpy and pandas. No notebook or market data is modified.
 """
 import json
@@ -17,6 +17,7 @@ ticks=pd.DataFrame(dict(time_msc=[1767308400000,1767308400100],bid=[50000.]*2,as
 exec(cell(10).split('n = len(fine)')[0],globals())
 for i in (23,25,27,29):
     exec(compile(cell(i),f'cell{i}','exec'),globals())
+rules=replace(rules,initial_balance=10000.,leverage=20.,long_carry_bp_day=0.)
 exec(cell(37).split('seeds =')[0],globals())
 exec(cell(40).split('def forecast_drift')[0],globals())
 ts=np.arange(1024,dtype=np.int64)*100+1767308400000
