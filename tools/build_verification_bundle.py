@@ -93,7 +93,10 @@ def verify_live_sources():
         print(f"Warning: no # antanta-cell- markers in IPython history (len={{len(history)}}); skipping live-source check.")
         return
     def _norm(s):
-        return chr(10).join(line.rstrip() for line in s.replace(chr(13)+chr(10), chr(10)).strip().splitlines())
+        lines = [line.rstrip() for line in s.replace(chr(13)+chr(10), chr(10)).strip().splitlines()]
+        while lines and lines[0].lstrip().startswith(("# @title", "#@title")):
+            lines.pop(0)
+        return chr(10).join(lines)
     missing = []
     mismatched = []
     for key, source in _verify_bundle["cells"].items():
