@@ -26,9 +26,10 @@ e.step(.5); e.step(None)
 assert e.units==0
 
 # A cap reduction retries after rejection and never opens new exposure.
+# Disable the independent hard stop only here so it does not close the full position.
 p=px.copy(); p[132:]-=1000
 cfg=replace(rules,slippage_bp=0.,commission_bp=0.,close_on_break=False)
-e=Simulator(127,1023,cfg,simple,42,(ts,p,p))
+e=Simulator(127,1023,replace(cfg,sl_bp=0.),simple,42,(ts,p,p))
 e.step(1.); e.step(None)
 e.ex=replace(simple,rejection=1.)
 while e.k<136: e.step(None)
@@ -112,15 +113,7 @@ print("PASS: USC lot sizing, equity compounding, margin and PnL")
 from collections import deque
 from math import log
 cell31=cell(31)
-portfolio_names=list(dict.fromkeys([
-    "position","entry_offset","floating_pnl","equity_change","drawdown","margin_ratio",
-    "unrealized_bp","mae_bp","mfe_bp","time_in_trade","pending_flag","pending_age",
-    "pending_target","spread_bp","offline","exit_pending","halt","cooldown","buy_ok",
-    "sell_ok","close_ok","hold_ok","log1p(time_since_decision_ms)/16",
-    "loss_streak_clipped/4","last_fill/cap_units","last_execution_status",
-    "available_dd_budget","exit_required","shadow_buy_bp_lag","shadow_sell_bp_lag",
-    "shadow_best_prof_buy_lag","shadow_best_prof_sell_lag","shadow_tight_vs_wide_lag",
-    "sl_dist_sigma","tp_dist_sigma","sl_stage_num","unit_vol_bp_scaled"]))
+exec(cell31[cell31.index("portfolio_names ="):cell31.index("def _sim_barrier_tick")].split("@njit")[0],globals())
 exec(cell31[cell31.index("def _sim_barrier_tick"):cell31.index("def close_tick")],globals())
 exec("import copy"+cell(33).split("import copy",1)[1].split("def monitor_bounds")[0],globals())
 exec(cell(34).split("def ppo_loss")[0],globals())
@@ -256,19 +249,19 @@ assert e_ts.units==0 and e_ts.completed_trades[-1]["exit_reason"]=="time_stop"
 
 # ShadowTracker strict causality, intrabar barrier settle, reset & advance_with_shadow parity
 sh=ShadowTracker(horizon=128)
-sh.settle(127,50000.,50001.)  # empty fast-path no-op
+sh.settle(127)
 init_feats=sh.features()
-assert init_feats==(0.,0.,1.0/max(1,PROFILE_COUNT-1),1.0/max(1,PROFILE_COUNT-1),0.)
-sh.record(127,50000.,50001.,vol_bp=10.)
-# Intrabar spike on tick 130 followed by reversion to flat before tick 255
-sh.settle(130,50200.,50201.)
-sh.settle(131,50000.,50001.)
-assert sh.last_buy_bp>0.  # TP hit intrabar MUST be captured before horizon expiry
-# Strict causality: different future after tick 128 cannot change state at tick 128
-sh_a,sh_b=ShadowTracker(horizon=128),ShadowTracker(horizon=128)
-sh_a.record(127,50000.,50001.,vol_bp=10.); sh_b.record(127,50000.,50001.,vol_bp=10.)
-sh_a.settle(128,50005.,50006.); sh_b.settle(128,50005.,50006.)
-assert sh_a.features()==sh_b.features()
+assert init_feats[:5]==(0.,0.,1.0/max(1,PROFILE_COUNT-1),1.0/max(1,PROFILE_COUNT-1),0.)
+assert not any(init_feats[5:])
+spike=px.copy()
+spike[130:133]+=600
+for tracker,path in ((sh,spike),(other:=ShadowTracker(),px)):
+    shadow_env=Simulator(127,1023,cfg,simple,42,(ts,path,path+1))
+    tracker.record(shadow_env,legal_actions(shadow_env)[1])
+    tracker.settle(128)
+assert sh.features()==other.features() and sh.memory()==other.memory()
+sh.settle(136)
+assert sh.features()[0]>0 and sh.last_completed_tick==127
 # Reset parity
 sh.reset()
 assert not sh._open and sh.features()==init_feats
@@ -277,8 +270,7 @@ assert not sh._open and sh.features()==init_feats
 ea=Simulator(127,1023,cfg,simple,42,(ts,p_bt,p_bt+1.))
 eb=Simulator(127,1023,cfg,simple,42,(ts,p_bt,p_bt+1.))
 sa,sb=ShadowTracker(horizon=128),ShadowTracker(horizon=128)
-ba,aa=ea.quote(ea.k)
-sa.record(ea.k,ba,aa,vol_bp=10.); sb.record(eb.k,ba,aa,vol_bp=10.)
+sa.record(ea,legal_actions(ea)[1]); sb.record(eb,legal_actions(eb)[1])
 advance_with_shadow(ea,(BUY,10,1),False,sa)
 start_k=eb.k
 while eb.k<ea.k:
@@ -286,18 +278,19 @@ while eb.k<ea.k:
     if eb.reset:
         sb.reset()
     elif sb._open:
-        qb,qa=eb.quote(eb.k)
-        sb.settle(eb.k,qb,qa)
-assert ea.units==eb.units and sa.features()==sb.features()
+        sb.settle(eb.k)
+assert ea.units==eb.units and sa.features()==sb.features() and sa.memory()==sb.memory()
 
 # portfolio() signed SL distance when gapping past SL & non-0.333 shadow fallback
-pf_none=portfolio(Simulator(127,1023,cfg,simple,42,(ts,px,px+1.)),None)
+ts=np.arange(6000,dtype=np.int64)*100+ts[0]
+px=np.full(len(ts),50000.)
+pf_none=portfolio(Simulator(4223,5999,cfg,simple,42,(ts,px,px+1.)),None)
 np.testing.assert_allclose(pf_none[30],1.0/max(1,PROFILE_COUNT-1),atol=1e-7)
-p_gap=px.copy(); p_gap[130:]=49000.
-e_gap=Simulator(127,1023,cfg,simple,42,(ts,p_gap,p_gap+1.))
+p_gap=px.copy(); p_gap[4226:]=49000.
+e_gap=Simulator(4223,5999,cfg,simple,42,(ts,p_gap,p_gap+1.))
 e_gap.step((BUY,10,0)); e_gap.step(None)
 # Force sl_price above current bid to verify negative signed SL distance
 e_gap.sl_price=50500.
 pf_gap=portfolio(e_gap,None)
-assert pf_gap[33]<0.  # sl_dist_sigma MUST be negative when bid < sl_price on a long
+assert pf_gap[portfolio_names.index("sl_dist_sigma")]<0.  # sl_dist_sigma MUST be negative when bid < sl_price on a long
 print("PASS: v9.10 SL/TP/BE/Trail/Time-Stop, pending/active profile lifecycle, ShadowTracker causality & portfolio signed SL")

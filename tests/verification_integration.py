@@ -29,7 +29,7 @@ with TemporaryDirectory() as tmp:
     bid=50000+np.arange(ticks)*.001
     feed=(ts,bid,bid+1.)
     simulator=ns['Simulator']
-    ns.update(Simulator=lambda k,end,cfg,ex,seed: simulator(k,end,cfg,ex,seed,feed),
+    ns.update(AUDIT_LIMIT=320,Simulator=lambda k,end,cfg,ex,seed: simulator(k,end,cfg,ex,seed,feed),
               close_tick=lambda i:(i+1)*32-1,bar_at=lambda k:(k+1)//32-1,
               forecast_end=1000,policy_end=3000,width=1,seed=42,
               base_context=np.zeros((2000,37),np.float32),
