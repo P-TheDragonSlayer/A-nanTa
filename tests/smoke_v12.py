@@ -65,6 +65,13 @@ with tempfile.TemporaryDirectory() as tmp:
     agent,loss,kl=scan_passes(jax.device_put(agent,replicated),jax.device_put(data,by_batch),1.,.02,.1,1.,0.,1.)
     assert np.isfinite([loss,kl]).all() and int(agent.step)>0
     assert float(kl)<=ppo.target_kl
+    dd=jax.device_put(data,by_batch)
+    logits=policy_head(p,policy_sequence(p,dd),"actor",jnp)
+    assert float(policy_kl(logits,dd))<1e-6
+    # Legacy shaping coefficient cannot affect the actor objective any more.
+    a,_=ppo_loss(p,dd,0.,.02,0.)
+    b,_=ppo_loss(p,dd,0.,.02,100.)
+    np.testing.assert_array_equal(a,b)
     assert np.all(data["mask"]<=data["observed"])
     frozen_agent=TrainState.create(apply_fn=policy_step,params=p,tx=optax.adamw(ppo.lr,weight_decay=.1))
     frozen_agent=jax.device_put(frozen_agent,replicated)

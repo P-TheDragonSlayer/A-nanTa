@@ -25,7 +25,7 @@ for ex in (replace(simple,rejection=1.),replace(simple,rejection=0.),replace(sim
  e=Simulator(4223,6000,cfg,ex,42,(ts,px,px+2))
  labels,valid,prof_y,prof_v=counterfactual(e,6000,mask,grid)
  print('rejection',ex.rejection,'valid',valid,'profiles valid',prof_v,'profile',prof_y)
- if ex.rejection: assert not valid.any() and not prof_v.any()
+ if ex.rejection: assert valid.all() and prof_v.all() and not labels.any() and not prof_y.any()
  else:
   assert prof_v.sum()==8
   for col,side in enumerate((1,-1)):
