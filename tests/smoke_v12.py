@@ -6,7 +6,9 @@ def run(i):
     print("Cell",i,flush=True)
     s="".join(cells[i]["source"])
     if i==2:
-        s=s[:s.index("_local_candidates =")]+f"DATA='synthetic'\nOUTPUT={tmp!r}\n"+s[s.index('out = Path(OUTPUT)'):]
+        s=s[:s.index("_local_candidates =")]+f"DATA='{tmp}/US30c_MT5'\nOUTPUT='{tmp}/run'\n"+s[s.index('out = Path(OUTPUT)'):]
+    if i==4:
+        s=s.split("cutoff_ms=int")[0]
     if i==40:
         s=s.split("walk_rows = []")[0]
     filename=f"smoke_cell_{i}"
@@ -21,6 +23,15 @@ with tempfile.TemporaryDirectory() as tmp:
     t=np.arange(source_boundary+4096*152,dtype=np.int64)
     px=50000+np.random.default_rng(421).normal(0,.45,len(t)).cumsum()
     ticks=pd.DataFrame(dict(time_msc=1768316400000+t*300,bid=px,ask=px+1,flags=6))
+    run(4)
+    for j,symbol in enumerate(CONTEXT_SYMBOLS):
+        folder=Path(tmp)/(symbol+"_MT5")
+        folder.mkdir()
+        peer=ticks.iloc[j::30].copy()
+        peer["symbol"]=symbol
+        peer["bid"]+=np.cos(peer.index/200)*(j+1)
+        peer["ask"]=peer.bid+1
+        peer.to_csv(folder/"ticks.csv",index=False)
     DROP_EXACT_DUPES=False
     length,width,layers,heads,batch=16,32,1,4,32
     market_width=width+36+len(MARKET_EXTRA)
@@ -28,11 +39,17 @@ with tempfile.TemporaryDirectory() as tmp:
     EV_LIMIT=192
     for i in (6,8,10,11,13,15,16):
         run(i)
-    assert X.shape[1:]==(8,93)
+    assert X.shape[1:]==(11,93)
     assert valid[-1]+hmax<cal_ids[0] and cal_ids[-1]+hmax<calibration_end
+    assert np.all(X[cut-100:cut,8:,46]==1)
+    assert Y_market[train,-1].mean()>.95
+    before=[p.stat().st_mtime_ns for p in context_files]
+    assert context_cache()[0]==context_key
+    assert before==[p.stat().st_mtime_ns for p in context_files]
     train=train[:96]
     for i in (18,19,21,23,25,27,29,31,33):
         run(i)
+    assert len(json.loads((out/"market_validation.json").read_text())["rows"])==6
     assert ev_meta["last"]+20<report_ids[0] and report_ids[-1]+hmax<forecast_end
     assert min(ev_meta["counts"])>=128
     frozen=(out/"calibration_meta.json").read_bytes()
@@ -55,4 +72,4 @@ with tempfile.TemporaryDirectory() as tmp:
     run(18)
     run(19)
     assert _forecast_done and metadata==original
-    print("PASS: v11 Forecast checkpoint resume")
+    print("PASS: v12 Forecast checkpoint resume")

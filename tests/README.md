@@ -2,20 +2,22 @@
 
 Install the notebook dependencies, including `onnx` and `onnxruntime`, in a Python environment.
 
-## v11.0
+## v12.0
 
 Run from the repository root with the notebook dependencies. These checks use synthetic inputs, temporary outputs and CPU execution.
 
 ```bash
 python3 tools/build_verification_bundle.py --check
 python3 tests/quality_v11.py
+python3 tests/context_v12.py
+JAX_NUM_CPU_DEVICES=4 python3 tests/parallel_v12.py
 python3 tests/source_digest_checks.py
 python3 tests/verification_integration.py
-OPENBLAS_NUM_THREADS=1 python3 tests/smoke_v11.py
+OPENBLAS_NUM_THREADS=1 python3 tests/smoke_v12.py
 OPENBLAS_NUM_THREADS=1 python3 tests/onnx_v101.py
 ```
 
-The smoke run trains a small Forecast, fits calibration and trade estimates, updates PPO and checks resume. ONNX parity uses the default dimensions and initialized weights. Neither test measures trading performance. The v9 training harnesses below refer to historical checkpoints and dimensions.
+The context check changes future peer data and checks closed-bar alignment, missing rows, normalization and SSL masks. The smoke run uses three synthetic feeds, checks cache reuse, trains a small Forecast, fits calibration and trade estimates, updates PPO and checks resume. ONNX parity uses the default dimensions and initialized weights. Neither test measures trading performance. The v9 training harnesses below refer to historical checkpoints and dimensions.
 
 ## Earlier checks
 
@@ -63,7 +65,7 @@ retrospective simulated outcomes, with immature labels excluded.
 Exercise JAX data parallelism on four logical CPU devices. The first test compares host windows and cached features for SSL, supervised training and inference with padded final batches. The second runs the reduced training, PPO, resume and ONNX checks. These tests do not benchmark TPU hardware.
 
 ```bash
-JAX_NUM_CPU_DEVICES=4 python3 tests/parallel_v9.py
+JAX_NUM_CPU_DEVICES=4 python3 tests/parallel_v12.py
 JAX_NUM_CPU_DEVICES=4 python3 tests/smoke_notebook_v9.py
 ```
 
