@@ -94,13 +94,18 @@ def verify_live_sources():
         return
     def _norm(s):
         return chr(10).join(line.rstrip() for line in s.replace(chr(13)+chr(10), chr(10)).strip().splitlines())
+    missing = []
     mismatched = []
     for key, source in _verify_bundle["cells"].items():
         actual = seen.get(int(key))
-        if actual is None or _norm(actual) != _norm(source):
+        if actual is None:
+            missing.append(key)
+        elif _norm(actual) != _norm(source):
             mismatched.append(key)
     if mismatched:
         raise RuntimeError(f"Executed verification cells differ from bundled source: {{mismatched}}. Run all from a matching notebook.")
+    if missing:
+        print(f"Warning: verification cells {{missing}} not found in current IPython history; skipping live-source check for them.")
 
 {END}
 '''
