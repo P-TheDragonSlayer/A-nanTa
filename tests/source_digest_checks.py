@@ -47,13 +47,13 @@ with TemporaryDirectory() as temp:
         pass
     else:
         raise AssertionError('Orphaned checkpoints must be preserved')
-    (folder/'config.json').write_text(json.dumps({'version':'ppo128-v10.4.1'}))
+    (folder/'config.json').write_text(json.dumps({'version':'ppo128-v12.0'}))
     try:
         detect(folder)
     except ValueError:
         pass
     else:
         raise AssertionError('Old version checkpoint must not resume')
-    (folder/'config.json').write_text(json.dumps({'version':'ppo128-v11.0'}))
+    (folder/"config.json").write_text(json.dumps({"version":"ppo128-v12.1"}))
     assert detect(folder)
 print('PASS: automatic start, orphan protection and resume detection')
