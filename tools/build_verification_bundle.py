@@ -100,7 +100,7 @@ def verify_live_sources():
         if actual is None or _norm(actual) != _norm(source):
             mismatched.append(key)
     if mismatched:
-        print(f"Warning: IPython live-source check skipped/mismatched for cells {{mismatched}} (bundle SHA verified locally); continuing.")
+        raise RuntimeError(f"Executed verification cells differ from bundled source: {{mismatched}}. Run all from a matching notebook.")
 
 {END}
 '''

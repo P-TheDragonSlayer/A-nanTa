@@ -1,4 +1,4 @@
-"""Check v12.2 forecast and recurrent policy against ONNX Runtime without training."""
+"""Check v12.3 forecast and recurrent policy against ONNX Runtime without training."""
 from pathlib import Path
 import json
 import runpy
@@ -87,4 +87,4 @@ for step in range(4):
         for actual,ref in zip((v,next_hidden,market),(value,reference,expected)):
             check(actual,ref)
     hidden=next_hidden
-print("PASS: v12.2 forecast and recurrent policy NumPy/JAX/ONNX parity, all actions and both refresh branches")
+print("PASS: v12.3 forecast and recurrent policy NumPy/JAX/ONNX parity, all actions and both refresh branches")

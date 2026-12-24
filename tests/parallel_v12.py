@@ -54,7 +54,7 @@ for ssl in [True,False]:
             pr=expected[lo:lo+batch]
             y=Y[valid[lo:lo+batch]]
             pad=np.minimum(np.arange(batch),len(y)-1)
-            ref+=float(supervised_loss(pr[pad],y[pad])[:len(y)].sum())
+            ref+=float(supervised_loss(pr,y).sum())
         np.testing.assert_allclose(value,ref/len(valid),rtol=1e-5)
         outputs.append((pred,loss))
     for a,b in zip(*outputs):

@@ -1,5 +1,14 @@
 # ประวัติการเปลี่ยนแปลง
 
+## 2026-12-24 · v12.3
+
+- ยกเลิก direct counterfactual regret ต่อ actor แต่คงหัวเสริม; ให้ผล zero สำหรับ no-fill ที่ยืนยันแล้ว
+- ตรวจ exact factorized KL จาก behavior logits, ตัด profile likelihood เมื่อมีสถานะเดิม, ตัด actor/entropy gradient ระหว่าง warmup
+- ตรวจ lot/action/ราคา/slippage และขนาด reward buffer ของ simulator; scope volatility ให้ตรง quote feed
+- แก้ IC ให้ไม่รวม padding; ตรวจ finite state; canonicalize และล็อก holdout ที่ทับซ้อน
+- batch projection/heads ของ PPO, KL-only candidate check, cache ready rollout index; A100 probe ตาม batch จริงและ conservative fallback
+- คง model 19,060,319 พารามิเตอร์และช่วงข้อมูลเดิม ไม่ benchmark A100 หรือทดสอบกำไรจริง
+
 ## 2026-12-24 · v12.2
 
 - แยก feed/GRU reset จาก terminal ของบัญชี ใช้ GAE ต่อเนื่องและส่งปิดปลายทุก rollout เพิ่ม training-only penalty เมื่อปิดไม่ครบ

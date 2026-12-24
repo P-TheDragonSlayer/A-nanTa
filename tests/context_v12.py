@@ -12,7 +12,7 @@ def code(i):
     return "".join(cells[i]["source"])
 s=code(11)
 exec(s[s.index("# UTC close times"):s.index("context_key,context_files=")])
-exec(code(16)[code(16).index("def mask_assets"):code(16).index("def make_step")])
+exec(code(16)[code(16).index("def mask_assets"):code(16).index("@jax.jit\ndef forecast_state_finite")])
 minutes=(1,5,15)
 stream_names=list(range(11))
 t=np.arange(1800)*60000+12000
