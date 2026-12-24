@@ -66,7 +66,7 @@ class OpportunitySamples:
         return self
 
 
-def collect_simulated_samples(ticks, scores, label_stop, make_env, legal_actions, counterfactual, horizon_index=0, exit_buffer=128):
+def collect_simulated_samples(ticks, scores, label_stop, make_env, legal_actions, counterfactual, horizon_index=0, exit_buffer=128, horizons=(128, 512)):
     """Adapt the v8 flat-entry counterfactual simulator to audit samples.
 
     make_env(tick, label_stop) must create a fresh flat simulator with the
@@ -79,7 +79,7 @@ def collect_simulated_samples(ticks, scores, label_stop, make_env, legal_actions
     scores = np.asarray(scores, dtype=float)
     if horizon_index not in (0, 1) or exit_buffer < 0 or scores.shape != ticks.shape:
         raise ValueError("invalid horizon or score shape")
-    horizon = (128, 512)[horizon_index]
+    horizon = horizons[horizon_index]
     keep = ticks + horizon + exit_buffer < label_stop
     ticks, scores = ticks[keep], scores[keep]
     net = np.zeros((len(ticks), 2), dtype=float)
