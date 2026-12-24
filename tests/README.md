@@ -62,7 +62,7 @@ OPENBLAS_NUM_THREADS=1 COMPARE_V91=/tmp/anta-v91.ipynb python3 -u tests/smoke_no
 
 The two versions share the reduced forecast checkpoint and context from 3 million US30m rows. Each collection benchmark uses the same initialized policy and seeds at three curriculum settings. Replay uses 2,000 T32 bars in each execution scenario. Timings exclude initial JIT compilation. The differential checks compare rollout tensors, episode diagnostics, replay summaries and optimizer results. They do not time an entire Colab training run.
 
-## v10.3 Shadow and ONNX
+## v10.4.1 Shadow and ONNX
 
 ```bash
 python3 tests/gae_units_v101.py
