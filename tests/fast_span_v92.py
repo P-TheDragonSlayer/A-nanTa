@@ -43,3 +43,17 @@ for i in range(20):
     assert a.completed_trades==b.completed_trades
 assert events>0 and fast_ticks>50000
 print('PASS exact per-tick rewards, state, execution and ledger',fast_ticks,events)
+
+# Fast paths may never borrow a different feed or run past a shorter sibling.
+ts=utc_ms("2026-01-13T15:00:00Z")+np.arange(1025)*100
+px=np.full(len(ts),50000.)
+feed=ts,px,px+1.
+cfg=replace(Rules(),close_on_break=False)
+a=Simulator(127,512,cfg,normal,42,feed)
+b=Simulator(127,256,cfg,normal,42,feed)
+c=Simulator(127,512,cfg,normal,42,(ts.copy(),px,px+1.))
+for branch in (a,b,c): branch.step(None)
+b._rand=c._rand=a._rand
+assert fast_span((a,c),512)[0]==0
+assert fast_span((a,b),512)[0]==128 and b.done and a.k==256
+print("PASS: multi-branch feed and endpoint guards")

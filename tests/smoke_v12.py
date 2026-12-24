@@ -64,6 +64,15 @@ with tempfile.TemporaryDirectory() as tmp:
     agent=TrainState.create(apply_fn=policy_step,params=p,tx=optax.adam(ppo.lr))
     agent,loss,kl=scan_passes(jax.device_put(agent,replicated),jax.device_put(data,by_batch),1.,.02,.1,1.,0.,1.)
     assert np.isfinite([loss,kl]).all() and int(agent.step)>0
+    assert float(kl)<=ppo.target_kl
+    assert np.all(data["mask"]<=data["observed"])
+    frozen_agent=TrainState.create(apply_fn=policy_step,params=p,tx=optax.adamw(ppo.lr,weight_decay=.1))
+    frozen_agent=jax.device_put(frozen_agent,replicated)
+    frozen_next,loss,kl=ppo_update(frozen_agent,jax.device_put(data,by_batch),0.,.02,.1,0.)
+    assert int(frozen_next.step)>0 and float(kl)<=ppo.target_kl
+    for k in p:
+        if k in ("gain","shift") or k.startswith("actor_"):
+            np.testing.assert_array_equal(frozen_next.params[k],p[k])
     forecast_drift(p,base_context[:256],forecast_end,forecast_end+256)
     assert not (out/"locked_test.json").exists()
     print("PASS: synthetic Forecast, calibration, EV, PPO update and drift")

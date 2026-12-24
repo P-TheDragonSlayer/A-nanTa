@@ -1,4 +1,4 @@
-"""Check v12.1 forecast and recurrent policy against ONNX Runtime without training."""
+"""Check v12.2 forecast and recurrent policy against ONNX Runtime without training."""
 from pathlib import Path
 import json
 import runpy
@@ -31,6 +31,8 @@ assert (length,width,layers,heads,asset_dim)==(512,384,8,12,64)
 assert (ppo.hidden,ppo.head_width,observation_size)==(512,256,517)
 assert best_params["asset_out"]["kernel"].shape==(192,384)
 p=init_policy(seed)
+assert sum(v.size for v in jax.tree_util.tree_leaves(best_params))==16_418_879
+assert sum(v.size for v in jax.tree_util.tree_leaves(p))==2_641_440
 rng=np.random.default_rng(seed)
 cal_temp=np.array([.7,1.3,2.1],"f")
 cal_offset=np.array([.12,.51,1.4],"f")
@@ -85,4 +87,4 @@ for step in range(4):
         for actual,ref in zip((v,next_hidden,market),(value,reference,expected)):
             check(actual,ref)
     hidden=next_hidden
-print("PASS: v12.1 forecast and recurrent policy NumPy/JAX/ONNX parity, all actions and both refresh branches")
+print("PASS: v12.2 forecast and recurrent policy NumPy/JAX/ONNX parity, all actions and both refresh branches")

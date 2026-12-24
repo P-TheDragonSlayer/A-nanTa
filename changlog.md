@@ -1,5 +1,13 @@
 # ประวัติการเปลี่ยนแปลง
 
+## 2026-12-24 · v12.2
+
+- แยก feed/GRU reset จาก terminal ของบัญชี ใช้ GAE ต่อเนื่องและส่งปิดปลายทุก rollout เพิ่ม training-only penalty เมื่อปิดไม่ครบ
+- ตัด paired GRPO centering และ post-rollout perturb ตรวจ KL หลังอัปเดตและ freeze พารามิเตอร์จริง
+- ตรวจลำดับ Tick ก่อน forward fill รักษาขอบแหล่งข้อมูลหลัง dedupe จำกัด fast span ตาม feed และ endpoint ร่วมกัน เพิ่ม holdout lock ข้ามรุ่น
+- เพิ่ม BF16 cuDNN attention ที่มี compatibility probe บน A100, คง reference fallback, จำกัด HBM/cache และลดการโอน PPO กลับ host
+- คงช่วงข้อมูลและ 19,060,319 พารามิเตอร์ แยก checkpoint v12.2 ไม่ได้ benchmark A100 หรือทดสอบกำไรจริง
+
 ## 2026-12-24 · v12.1
 
 - ขยาย Forecast เป็น 8 ชั้น ขนาด 384 และ 12 heads เพิ่มขนาดเวกเตอร์ต่อดัชนีจาก 16 เป็น 64

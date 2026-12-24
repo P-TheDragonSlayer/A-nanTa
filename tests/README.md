@@ -2,12 +2,17 @@
 
 Install the notebook dependencies, including `onnx` and `onnxruntime`, in a Python environment.
 
-## v12.1
+## v12.2
 
 Run from the repository root with the notebook dependencies. These checks use synthetic inputs, temporary outputs and CPU execution.
 
 ```bash
 python3 tools/build_verification_bundle.py --check
+python3 tests/guardrails_v122.py
+python3 tests/gae_units_v101.py
+python3 tests/fast_span_v92.py
+python3 tests/counterfactual_v101.py
+python3 tests/shadow_tracker_v101.py
 python3 tests/quality_v11.py
 python3 tests/context_v12.py
 JAX_NUM_CPU_DEVICES=4 python3 tests/parallel_v12.py
@@ -18,7 +23,7 @@ OPENBLAS_NUM_THREADS=1 python3 tests/forecast_step_v121.py
 OPENBLAS_NUM_THREADS=1 python3 tests/onnx_v101.py
 ```
 
-The context check changes future peer data and checks closed-bar alignment, missing rows, normalization and SSL masks. The smoke run uses three synthetic feeds, checks cache reuse, trains a small Forecast, fits calibration and trade estimates, updates PPO and checks resume. ONNX parity uses the default dimensions and initialized weights. Neither test measures trading performance. The v9 training harnesses below refer to historical checkpoints and dimensions.
+The guardrails check covers chronology, adjacent duplicates, shared holdout and XLA attention value/gradient parity. It does not run cuDNN or A100. The smoke check additionally checks post-update KL, observed masks and AdamW freeze. The context check changes future peer data and checks closed-bar alignment, missing rows, normalization and SSL masks. The smoke run uses three synthetic feeds, checks cache reuse, trains a small Forecast, fits calibration and trade estimates, updates PPO and checks resume. ONNX parity uses the default dimensions and initialized weights. Neither test measures trading performance. The v9 training harnesses below refer to historical checkpoints and dimensions.
 
 ## Earlier checks
 
