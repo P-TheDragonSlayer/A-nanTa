@@ -1,4 +1,4 @@
-"""Check v10.4.1 forecast and recurrent policy against ONNX Runtime without training."""
+"""Check v11.0 forecast and recurrent policy against ONNX Runtime without training."""
 from pathlib import Path
 import json
 import runpy
@@ -16,7 +16,8 @@ exec(source(2).split("seed = 42",1)[1].split("device =")[0].strip())
 seed=42
 exec(source(13))
 model=Forecast()
-X=np.zeros((length,len(stream_names),65),np.float32)
+exec(source(6))
+X=np.zeros((length,len(stream_names),2*len(names)+1),np.float32)
 best_params=model.init(jax.random.PRNGKey(seed),jnp.asarray(X[None]))["params"]
 exec(source(23)[source(23).index("PROFILES = ("):source(23).index("def profile_bp")])
 exec(source(31).split("@jax.jit")[0])
@@ -28,6 +29,10 @@ for i in (44,46,48):
 shadow_example=runpy.run_path(str(Path(__file__).with_name("shadow_tracker_v101.py")))["sample_features"]
 p=init_policy(seed)
 rng=np.random.default_rng(seed)
+cal_temp=np.array([.7,1.3,2.1],"f")
+cal_offset=np.array([.12,.51,1.4],"f")
+ev_head,_=fit_trade_head(rng.normal(size=(512,36)),rng.uniform(size=(512,2,4)))
+assert len(portfolio_names)==79 and market_width==304 and X.shape[-1]==93
 p["gain"]+=rng.normal(0,.02,width).astype("f")
 p["shift"]+=rng.normal(0,.02,width).astype("f")
 def session(blob):
@@ -74,4 +79,4 @@ for step in range(4):
         for actual,ref in zip((v,next_hidden,market),(value,reference,expected)):
             check(actual,ref)
     hidden=next_hidden
-print("PASS: v10.4.1 forecast and recurrent policy NumPy/JAX/ONNX parity, all actions and both refresh branches")
+print("PASS: v11.0 forecast and recurrent policy NumPy/JAX/ONNX parity, all actions and both refresh branches")

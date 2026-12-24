@@ -1,0 +1,58 @@
+"""CPU integration test. No Drive, broker, external tick files or locked test evaluation."""
+import gc, json, linecache, tempfile
+from pathlib import Path
+cells=json.loads((Path(__file__).resolve().parents[1]/"A_nanTa_Colab.ipynb").read_text())["cells"]
+def run(i):
+    print("Cell",i,flush=True)
+    s="".join(cells[i]["source"])
+    if i==2:
+        s=s[:s.index("_local_candidates =")]+f"DATA='synthetic'\nOUTPUT={tmp!r}\n"+s[s.index('out = Path(OUTPUT)'):]
+    if i==40:
+        s=s.split("walk_rows = []")[0]
+    filename=f"smoke_cell_{i}"
+    linecache.cache[filename]=(len(s),None,s.splitlines(True),filename)
+    exec(compile(s,filename,'exec'),globals())
+
+with tempfile.TemporaryDirectory() as tmp:
+    run(2)
+    assert not RUN_TEST
+    source_boundary=4096*272
+    cutoff_ms=1768316400000+source_boundary*300
+    t=np.arange(source_boundary+4096*152,dtype=np.int64)
+    px=50000+np.random.default_rng(421).normal(0,.45,len(t)).cumsum()
+    ticks=pd.DataFrame(dict(time_msc=1768316400000+t*300,bid=px,ask=px+1,flags=6))
+    DROP_EXACT_DUPES=False
+    length,width,layers,heads,batch=16,32,1,4,32
+    market_width=width+36+len(MARKET_EXTRA)
+    ssl_epochs=supervised_epochs=DISTILL_EPOCHS=1
+    EV_LIMIT=192
+    for i in (6,8,10,11,13,15,16):
+        run(i)
+    assert X.shape[1:]==(8,93)
+    assert valid[-1]+hmax<cal_ids[0] and cal_ids[-1]+hmax<calibration_end
+    train=train[:96]
+    for i in (18,19,21,23,25,27,29,31,33):
+        run(i)
+    assert ev_meta["last"]+20<report_ids[0] and report_ids[-1]+hmax<forecast_end
+    assert min(ev_meta["counts"])>=128
+    frozen=(out/"calibration_meta.json").read_bytes()
+    evaluate(report_ids[:8],"probe")
+    assert frozen==(out/"calibration_meta.json").read_bytes()
+    ppo=replace(ppo,hidden=32,head_width=16,chunk=8,chunks=2,episodes=2,passes=1)
+    for i in (34,35,37,38,40):
+        run(i)
+    p=init_policy(seed)
+    data=collect(p,40,policy_end,seed)
+    assert np.all(data["execution_bp"]>=0) and data["execution_bp"].max()>0
+    agent=TrainState.create(apply_fn=policy_step,params=p,tx=optax.adam(ppo.lr))
+    agent,loss,kl=scan_passes(jax.device_put(agent,replicated),jax.device_put(data,by_batch),1.,.02,.1,1.,0.,1.)
+    assert np.isfinite([loss,kl]).all() and int(agent.step)>0
+    forecast_drift(p,base_context[:256],forecast_end,forecast_end+256)
+    assert not (out/"locked_test.json").exists()
+    print("PASS: synthetic Forecast, calibration, EV, PPO update and drift")
+    RESUME=detect_resume(out)
+    original=metadata
+    run(18)
+    run(19)
+    assert _forecast_done and metadata==original
+    print("PASS: v11 Forecast checkpoint resume")

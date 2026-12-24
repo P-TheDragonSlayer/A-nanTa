@@ -2,6 +2,23 @@
 
 Install the notebook dependencies, including `onnx` and `onnxruntime`, in a Python environment.
 
+## v11.0
+
+Run from the repository root with the notebook dependencies. These checks use synthetic inputs, temporary outputs and CPU execution.
+
+```bash
+python3 tools/build_verification_bundle.py --check
+python3 tests/quality_v11.py
+python3 tests/source_digest_checks.py
+python3 tests/verification_integration.py
+OPENBLAS_NUM_THREADS=1 python3 tests/smoke_v11.py
+OPENBLAS_NUM_THREADS=1 python3 tests/onnx_v101.py
+```
+
+The smoke run trains a small Forecast, fits calibration and trade estimates, updates PPO and checks resume. ONNX parity uses the default dimensions and initialized weights. Neither test measures trading performance. The v9 training harnesses below refer to historical checkpoints and dimensions.
+
+## Earlier checks
+
 Run the synthetic simulator and gate regressions from the repository root
 
 ```bash
@@ -62,7 +79,7 @@ OPENBLAS_NUM_THREADS=1 COMPARE_V91=/tmp/anta-v91.ipynb python3 -u tests/smoke_no
 
 The two versions share the reduced forecast checkpoint and context from 3 million US30m rows. Each collection benchmark uses the same initialized policy and seeds at three curriculum settings. Replay uses 2,000 T32 bars in each execution scenario. Timings exclude initial JIT compilation. The differential checks compare rollout tensors, episode diagnostics, replay summaries and optimizer results. They do not time an entire Colab training run.
 
-## v10.4.1 Shadow and ONNX
+## Shadow and ONNX
 
 ```bash
 python3 tests/gae_units_v101.py

@@ -31,7 +31,7 @@ from tempfile import TemporaryDirectory
 control=''.join(nb['cells'][2]['source'])
 history[0]=control
 original=digest((2,18))
-history[0]=control.replace('RUN_TEST = True','RUN_TEST = False')
+history[0]=control.replace('RUN_TEST = False','RUN_TEST = True')
 assert digest((2,18))==original
 history[0]=control.replace('DECISION_TICKS = 128','DECISION_TICKS = 256')
 assert digest((2,18))!=original
@@ -47,13 +47,13 @@ with TemporaryDirectory() as temp:
         pass
     else:
         raise AssertionError('Orphaned checkpoints must be preserved')
-    (folder/'config.json').write_text(json.dumps({'version':'ppo128-v10.1'}))
+    (folder/'config.json').write_text(json.dumps({'version':'ppo128-v10.4.1'}))
     try:
         detect(folder)
     except ValueError:
         pass
     else:
         raise AssertionError('Old version checkpoint must not resume')
-    (folder/'config.json').write_text(json.dumps({'version':'ppo128-v10.4.1'}))
+    (folder/'config.json').write_text(json.dumps({'version':'ppo128-v11.0'}))
     assert detect(folder)
 print('PASS: automatic start, orphan protection and resume detection')
