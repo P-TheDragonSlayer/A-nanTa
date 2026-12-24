@@ -2,7 +2,7 @@
 
 Install the notebook dependencies, including `onnx` and `onnxruntime`, in a Python environment.
 
-## v12.0
+## v12.1
 
 Run from the repository root with the notebook dependencies. These checks use synthetic inputs, temporary outputs and CPU execution.
 
@@ -14,6 +14,7 @@ JAX_NUM_CPU_DEVICES=4 python3 tests/parallel_v12.py
 python3 tests/source_digest_checks.py
 python3 tests/verification_integration.py
 OPENBLAS_NUM_THREADS=1 python3 tests/smoke_v12.py
+OPENBLAS_NUM_THREADS=1 python3 tests/forecast_step_v121.py
 OPENBLAS_NUM_THREADS=1 python3 tests/onnx_v101.py
 ```
 
